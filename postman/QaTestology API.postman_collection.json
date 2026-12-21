@@ -1,0 +1,4704 @@
+{
+  "info": {
+    "_postman_id": "a7c9e2b1-4f3d-4c8a-9b2e-1d5f6a7b8c9d",
+    "name": "QaTestology API Playground",
+    "description": "Comprehensive Postman Test Suite for QaTestology API Playground (https://qatestology.com/practice/api).\n\nCovers:\n1. Auth (Register, Login, Token Validation, Privilege Escalation Check)\n2. Seeker Profile (Skills Catalog, Profile CRUD, Validation & RBAC)\n3. Jobs (Public) (Listing, Search, Detail, 404)\n4. Employer Jobs (Create, Update within 7-day window, Validation & RBAC, Admin Delete)\n5. Applications (Apply with/without resume, Duplicate, RBAC, Closed Job)\n\nRun: newman run \"postman/QaTestology API.postman_collection.json\" -e \"postman/QaTestology API.postman_environment.json\"",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth",
+      "description": "User registration, login for JWT Bearer tokens, current user lookup, and authentication negative tests.",
+      "item": [
+        {
+          "name": "Register a new job seeker",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('Response contains valid user object and bearer token', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json).to.have.property('user');",
+                  "    pm.expect(json.user.user_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.user.email).to.include('@example.com');",
+                  "    pm.expect(json.user.role).to.eql('job_seeker');",
+                  "    pm.environment.set('unverified_seeker_token', json.token);",
+                  "    pm.environment.set('registered_email', json.user.email);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Registers a new job_seeker account with a unique timestamped email and returns a JWT."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register a new employer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('Employer account created with token and employer role', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json).to.have.property('user');",
+                  "    pm.expect(json.user.user_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.user.role).to.eql('employer');",
+                  "    pm.environment.set('unverified_employer_token', json.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Registers a new employer account with a unique timestamped email and returns a JWT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Unverified Employer\",\n  \"email\": \"unverified.emp+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"employer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with valid 8-char password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('User created with password_meets_policy = true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.user.password_meets_policy).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"BVA Min Pass User\",\n  \"email\": \"bva.min8+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPas!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "BVA (min = 8): 8-character valid password (no digits required)."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with weak password (7 chars)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 or 422 for weak password', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail describes password policy failure', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('password');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Weak Pass User\",\n  \"email\": \"weak+{{$timestamp}}@example.com\",\n  \"password\": \"Good1!a\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "BVA (min - 1): 7-character password fails minimum 8-character policy."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with password missing lowercase",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 or 422', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail requires lowercase letter', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('lowercase');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No Lower Pass User\",\n  \"email\": \"nolower+{{$timestamp}}@example.com\",\n  \"password\": \"GOODPAS!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "EP: 8-character password missing lowercase letter fails policy."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with password missing uppercase",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 or 422', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail requires uppercase letter', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('uppercase');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No Upper Pass User\",\n  \"email\": \"noupper+{{$timestamp}}@example.com\",\n  \"password\": \"goodpa1!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "EP: 8-character password missing uppercase letter fails policy."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with password missing special char",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 or 422', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail requires special character', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('special');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No Special Pass User\",\n  \"email\": \"nospecial+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPas1\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "EP: 8-character password missing special character fails policy."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with duplicate email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 or 409 for duplicate email', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 409]);",
+                  "});",
+                  "pm.test('Error detail indicates email is already registered', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('already registered');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate Seeker\",\n  \"email\": \"{{registered_email}}\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Negative test: registering with an already existing email should fail."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with invalid email format",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 or 422 for invalid email format', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail describes invalid email validation', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('email');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Validation test: malformed email address must be rejected.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad Email User\",\n  \"email\": \"not-an-email\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register without name field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 for missing required field', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail indicates name is required', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('name');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"missing.name+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Negative test: missing required 'name' field returns 422."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register without email field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 for missing required field', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail indicates email is required', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('email');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Missing Email User\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Negative test: missing required 'email' field returns 422."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register without password field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 for missing required field', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail indicates password is required', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('password');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Missing Pass User\",\n  \"email\": \"missing.pass+{{$timestamp}}@example.com\",\n  \"role\": \"job_seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Negative test: missing required 'password' field returns 422."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with admin role (privilege escalation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request and rejects admin role registration', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (json && json.token) { pm.environment.set('admin_token', json.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Security/Validation test: self-registering with role=admin must be rejected.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Admin Escalation\",\n  \"email\": \"admin+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register with invalid role \"superuser\"",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Error detail rejects invalid role literal', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(JSON.stringify(json.detail)).to.include('job_seeker');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad Role User\",\n  \"email\": \"badrole+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPass1!\",\n  \"role\": \"superuser\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Negative test: role outside job_seeker/employer/admin must be rejected (422)."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Register without role field (defaults to job_seeker)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('User role defaults to job_seeker', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.user.role).to.eql('job_seeker');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No Role User\",\n  \"email\": \"norole+{{$timestamp}}@example.com\",\n  \"password\": \"GoodPass1!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Edge case: role field omitted - server defaults to job_seeker."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Log in as demo seeker",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Bearer token returned and user matches demo seeker', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.user.email).to.eql(pm.environment.get('seeker_email'));",
+                  "    pm.expect(json.user.role).to.eql('job_seeker');",
+                  "    pm.environment.set('seeker_token', json.token);",
+                  "    if (json.user && json.user.user_id) { pm.environment.set('seeker_user_id', json.user.user_id); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{seeker_email}}\",\n  \"password\": \"{{seeker_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in with the demo Job Seeker account and saves the JWT to {{seeker_token}}."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Log in as demo employer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Bearer token returned and user matches demo employer', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.user.email).to.eql(pm.environment.get('employer_email'));",
+                  "    pm.expect(json.user.role).to.eql('employer');",
+                  "    pm.environment.set('employer_token', json.token);",
+                  "    if (json.user && json.user.user_id) { pm.environment.set('employer_user_id', json.user.user_id); }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{employer_email}}\",\n  \"password\": \"{{employer_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in with the demo Employer account and saves the JWT to {{employer_token}}."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Log in with wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error detail indicates invalid credentials', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('invalid credentials');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{seeker_email}}\",\n  \"password\": \"WrongPass123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Negative test: valid email with an incorrect password."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Log in with non-existent email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error detail indicates invalid credentials', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('invalid credentials');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nonexistent.user.9999@example.com\",\n  \"password\": \"Demo@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Negative test: email does not exist."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get current user profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Current user matches authenticated demo seeker', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.user_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.email).to.eql(pm.environment.get('seeker_email'));",
+                  "    pm.expect(json.name).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.role).to.eql('job_seeker');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Returns the currently authenticated user's details."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get current user without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error detail indicates missing authentication', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.eql('Not authenticated');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Negative test: missing Authorization header returns 401."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get current user with invalid token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error detail indicates invalid token', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('invalid token');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "invalid.jwt.token.value",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Negative test: malformed or invalid JWT returns 401."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Seeker Profile",
+      "description": "Skills catalog lookup and Job Seeker profile CRUD with skill validation.",
+      "item": [
+        {
+          "name": "Get skills catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Skills array is non-empty and contains standard QA skills', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.skills).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json.skills).to.include('Playwright');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/skills/catalog",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "skills",
+                "catalog"
+              ]
+            },
+            "description": "Public endpoint returning allowed skill names for PUT /api/profile/seeker.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get my seeker profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Profile belongs to demo seeker with expected schema', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.user_id).to.eql(pm.environment.get('seeker_user_id'));",
+                  "    pm.expect(json).to.have.property('headline');",
+                  "    pm.expect(json.skills).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "Fetches the authenticated seeker's profile."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update profile with catalog skills",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response confirms update with ok: true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.ok).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"Automation Engineer\",\n  \"location\": \"Bengaluru\",\n  \"years_experience\": 3,\n  \"skills\": [\"Selenium WebDriver\", \"Playwright\"],\n  \"tools\": [\"Jenkins\", \"Postman\"],\n  \"phone\": \"+91 9876543210\",\n  \"linkedin\": \"https://linkedin.com/in/your-handle\",\n  \"github\": \"https://github.com/your-handle\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "Creates or updates the seeker profile using valid skills from /api/skills/catalog."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update profile with skill outside catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request with validation error detail', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"Automation Engineer\",\n  \"location\": \"Bengaluru\",\n  \"years_experience\": 3,\n  \"skills\": [\"NonExistentMadeUpSkill_XYZ\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "Business rule test: skills must come from GET /api/skills/catalog."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update profile with negative years of experience",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request with validation error detail', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "Boundary validation: years_experience cannot be negative.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"QA Engineer\",\n  \"years_experience\": -1,\n  \"skills\": [\n    \"Playwright\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update profile with invalid LinkedIn/GitHub URLs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 or 422 for invalid URL format', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail describes invalid URL requirement', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.match(/linkedin|github|https|url/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "Validation test: linkedin and github fields should validate URL format.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"QA Engineer\",\n  \"linkedin\": \"not-a-valid-url\",\n  \"github\": \"invalid-url\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update profile with wrong data type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Error detail points to years_experience field', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(JSON.stringify(json.detail)).to.include('years_experience');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"QA Engineer\",\n  \"years_experience\": \"three\",\n  \"skills\": [\"Playwright\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Negative test: years_experience must be an integer."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get seeker profile without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error detail indicates missing authentication', function () {",
+                  "    pm.expect(pm.response.json().detail).to.eql('Not authenticated');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "Negative test: accessing seeker profile without a token."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Employer cannot view seeker profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden with access denied detail', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "RBAC check: Employer token must be rejected on seeker profile endpoint."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Employer cannot update seeker profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden with access denied detail', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"Should Fail\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile/seeker",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "seeker"
+              ]
+            },
+            "description": "RBAC check: Employer token cannot modify a seeker profile."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{seeker_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "3. Jobs (Public)",
+      "description": "Public endpoints for listing, searching, and retrieving job details.",
+      "item": [
+        {
+          "name": "List all active jobs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns non-empty array of active jobs with required fields', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json[0]).to.have.property('job_id');",
+                  "    pm.expect(json[0]).to.have.property('title');",
+                  "    pm.expect(json.every(j => j.is_active === true)).to.be.true;",
+                  "    const demoJob = json.find(j => j.is_demo === true) || json[0];",
+                  "    pm.environment.set('job_id', demoJob.job_id);",
+                  "    const myEmployerId = pm.environment.get('employer_user_id') || 'user_demo_employer';",
+                  "    const otherJob = json.find(j => j.employer_id && j.employer_id !== myEmployerId);",
+                  "    if (otherJob) {",
+                  "        pm.environment.set('other_employer_job_id', otherJob.job_id);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Lists all active jobs, newest first. Saves the first job_id to {{job_id}}."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Search jobs by keyword and skill",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Every returned job matches Playwright skill and query filter', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.not.empty;",
+                  "    json.forEach(job => {",
+                  "        pm.expect(job.required_skills).to.be.an('array').that.includes('Playwright');",
+                  "        const haystack = (job.title + ' ' + job.description + ' ' + job.required_skills.join(' ')).toLowerCase();",
+                  "        pm.expect(haystack).to.include('playwright');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs?q=playwright&skill=Playwright",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "playwright",
+                  "description": "Keyword search"
+                },
+                {
+                  "key": "skill",
+                  "value": "Playwright",
+                  "description": "Skill filter"
+                }
+              ]
+            },
+            "description": "Filters active jobs using query parameters q and skill."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get job detail by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Job detail matches requested job_id and schema', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.job_id).to.eql(pm.environment.get('job_id'));",
+                  "    pm.expect(json.title).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.required_skills).to.be.an('array');",
+                  "    pm.expect(json.is_active).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "description": "Fetches a single job by ID."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get job detail with non-existent ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Error detail indicates job was not found', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('not found');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/job_nonexistent_999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "job_nonexistent_999999"
+              ]
+            },
+            "description": "Negative test: requesting a job_id that does not exist returns 404."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Employer Jobs",
+      "description": "Job creation, editing (within 7 days), deletion, and payload validation for Employers.",
+      "item": [
+        {
+          "name": "Create a job posting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('Job created with matching fields, active status and job_id saved', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.job_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.title).to.eql('Automation QA Engineer');",
+                  "    pm.expect(json.location).to.eql('Remote');",
+                  "    pm.expect(json.is_active).to.be.true;",
+                  "    pm.environment.set('created_job_id', json.job_id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Automation QA Engineer\",\n  \"description\": \"Selenium/Playwright automation for a fintech product.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 2,\n  \"experience_max\": 5,\n  \"required_skills\": [\"Selenium WebDriver\", \"Java\"],\n  \"nice_to_have\": [\"Playwright\"],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 1200000,\n  \"salary_max\": 2000000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true,\n  \"salary_range\": \"₹12L – ₹20L / year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Creates a new job posting (requires approved & verified employer). Saves job_id to {{created_job_id}}."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job without title",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 for missing required field', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail indicates title is required', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('title');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Missing title validation.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Negative test: missing required 'title' field returns 422."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job without description",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 for missing required field', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});",
+                  "pm.test('Error detail indicates description is required', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('detail');",
+                  "    pm.expect(JSON.stringify(json.detail).toLowerCase()).to.include('description');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Missing Desc Job\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Negative test: missing required 'description' field returns 422."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Error detail indicates not authenticated', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"No Auth Job\",\n  \"description\": \"Should be rejected without token.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Negative test: POST /api/jobs without Authorization header returns 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job with salary_min > salary_max",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request with validation error detail', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Invalid Salary Job\",\n  \"description\": \"Testing salary_min > salary_max validation.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 2,\n  \"experience_max\": 5,\n  \"required_skills\": [\"Playwright\"],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 3000000,\n  \"salary_max\": 1000000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Boundary/validation test: salary_min greater than salary_max."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job with experience_min > experience_max",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request with validation error detail', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Boundary validation: experience_min must not exceed experience_max.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Invalid Experience Job\",\n  \"description\": \"Testing experience_min > experience_max.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 6,\n  \"experience_max\": 2,\n  \"required_skills\": [\n    \"Playwright\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job with negative salary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request with validation error detail', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Boundary validation: salary_min cannot be negative.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Negative Salary Job\",\n  \"description\": \"Testing negative salary validation.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 1,\n  \"experience_max\": 3,\n  \"required_skills\": [\n    \"Playwright\"\n  ],\n  \"salary_min\": -5000,\n  \"salary_max\": 100000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job with empty title",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request with validation error detail', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Validation test: job title cannot be an empty string.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"description\": \"Testing empty title validation.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job with experience_min as string",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Error detail points to experience_min field', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(JSON.stringify(json.detail)).to.include('experience_min');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Wrong Type Job\",\n  \"description\": \"Testing integer field validation.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"required_skills\": [\"Playwright\"],\n  \"experience_min\": \"two\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Negative test: experience_min must be an integer (422)."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Job seeker cannot create job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail restricts job creation to employers', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('employer');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Unauthorized Job\",\n  \"description\": \"Seeker should not be able to post jobs.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "RBAC check: Job Seeker token must be rejected when creating a job."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Unverified employer cannot create job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden for unverified employer', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail requires email verification', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('verify your email');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Business rule check: POST /api/jobs requires an approved & verified employer.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unverified_employer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Unverified Employer Job\",\n  \"description\": \"Should be rejected because employer is not approved & verified.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update a job within 7 days",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Job fields are updated for created_job_id', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.job_id).to.eql(pm.environment.get('created_job_id'));",
+                  "    pm.expect(json.title).to.eql('Automation QA Engineer (updated)');",
+                  "    pm.expect(json.location).to.eql('Bengaluru');",
+                  "    pm.expect(json).to.have.property('updated_at');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Automation QA Engineer (updated)\",\n  \"description\": \"Updated JD…\",\n  \"location\": \"Bengaluru\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 3,\n  \"experience_max\": 6,\n  \"required_skills\": [\"Selenium WebDriver\"],\n  \"nice_to_have\": [],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 1500000,\n  \"salary_max\": 2500000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true,\n  \"salary_range\": \"₹15L – ₹25L / year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{created_job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{created_job_id}}"
+              ]
+            },
+            "description": "Updates a job created by the employer (allowed within 7 days of creation)."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update non-existent job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Error detail indicates job not found', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('not found');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Ghost Job\",\n  \"description\": \"Should return 404\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/job_nonexistent_999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "job_nonexistent_999999"
+              ]
+            },
+            "description": "Negative test: updating a non-existent job ID."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update job without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"No Auth Update\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Negative test: PUT /api/jobs/{job_id} without Authorization header returns 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Job seeker cannot update job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail restricts job editing to employers or admins', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('employer');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Unauthorized Update\",\n  \"description\": \"Seeker cannot edit jobs.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "description": "RBAC check: Job Seeker token must be rejected when editing a job."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Employer cannot edit another employer's job",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.variables.get('base_url');",
+                  "const myEmployerId = pm.environment.get('employer_user_id') || 'user_demo_employer';",
+                  "if (baseUrl) {",
+                  "    pm.sendRequest({",
+                  "        url: baseUrl + '/api/jobs',",
+                  "        method: 'GET',",
+                  "        header: { 'Accept': 'application/json' }",
+                  "    }, (err, res) => {",
+                  "        let found = null;",
+                  "        if (!err && res && res.code === 200) {",
+                  "            try {",
+                  "                const jobs = res.json();",
+                  "                if (Array.isArray(jobs)) {",
+                  "                    found = jobs.find(j => j.employer_id && j.employer_id !== myEmployerId);",
+                  "                }",
+                  "            } catch (e) {}",
+                  "        }",
+                  "        if (found && found.job_id) {",
+                  "            pm.environment.set('other_employer_job_id', found.job_id);",
+                  "        } else {",
+                  "            console.warn('No other-employer job available on sandbox; skipping TC_QA_052.');",
+                  "            pm.execution.skipRequest();",
+                  "        }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden for non-owner employer', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail blocks editing a job owned by another employer', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('only edit your own jobs');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{other_employer_job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{other_employer_job_id}}"
+              ]
+            },
+            "description": "Ownership check: an employer cannot edit a job owned by another employer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Hijacked Job Title\",\n  \"description\": \"Another employer should not be able to edit someone else's job.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Job seeker cannot delete job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail specifies Admin-only permission', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('admin');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "description": "RBAC check: Seeker token must be rejected on admin job deletion endpoint."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Employer cannot delete job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden (Admin-only)', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail specifies Admin-only permission', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('admin');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/jobs/{{created_job_id}}?hard=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "jobs",
+                "{{created_job_id}}"
+              ],
+              "query": [
+                {
+                  "key": "hard",
+                  "value": "true",
+                  "description": "Permanently deletes the job and all its applications"
+                }
+              ]
+            },
+            "description": "RBAC check: Employer token must be rejected on admin job deletion endpoint with ?hard=true."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Delete job without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/jobs/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "jobs",
+                "{{job_id}}"
+              ]
+            },
+            "description": "Negative test: DELETE /api/admin/jobs/{job_id} without Authorization header returns 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job for admin soft-close (setup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Setup request: creates a fresh job for the following test(s). Not a test case.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Automation QA Engineer\",\n  \"description\": \"Selenium/Playwright automation for a fintech product.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 2,\n  \"experience_max\": 5,\n  \"required_skills\": [\"Selenium WebDriver\", \"Java\"],\n  \"nice_to_have\": [\"Playwright\"],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 1200000,\n  \"salary_max\": 2000000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true,\n  \"salary_range\": \"₹12L – ₹20L / year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Setup job created', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "    pm.environment.set('admin_soft_job_id', pm.response.json().job_id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job for admin hard-delete (setup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Setup request: creates a fresh job for the following test(s). Not a test case.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Automation QA Engineer\",\n  \"description\": \"Selenium/Playwright automation for a fintech product.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 2,\n  \"experience_max\": 5,\n  \"required_skills\": [\"Selenium WebDriver\", \"Java\"],\n  \"nice_to_have\": [\"Playwright\"],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 1200000,\n  \"salary_max\": 2000000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true,\n  \"salary_range\": \"₹12L – ₹20L / year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Setup job created', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "    pm.environment.set('admin_hard_job_id', pm.response.json().job_id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Admin soft-close a job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response confirms job closed', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.ok).to.be.true;",
+                  "});",
+                  "pm.environment.set('deleted_job_id', pm.environment.get('admin_soft_job_id'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/jobs/{{admin_soft_job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "jobs",
+                "{{admin_soft_job_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Admin deletes (soft-close) a job: 200 {ok:true}; job disappears from public endpoints."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Admin hard-delete a job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response confirms hard delete', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.ok).to.be.true;",
+                  "    pm.expect(json.hard).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/jobs/{{admin_hard_job_id}}?hard=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "jobs",
+                "{{admin_hard_job_id}}"
+              ],
+              "query": [
+                {
+                  "key": "hard",
+                  "value": "true"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Admin permanently deletes a job and its applications: 200 {ok:true, hard:true}."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{employer_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "5. Applications",
+      "description": "Job application submission, duplicate prevention, resume upload, and listing seeker applications.",
+      "item": [
+        {
+          "name": "Create job for PDF resume test (setup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Setup request: creates a fresh job for the following test(s). Not a test case.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Automation QA Engineer\",\n  \"description\": \"Selenium/Playwright automation for a fintech product.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 2,\n  \"experience_max\": 5,\n  \"required_skills\": [\"Selenium WebDriver\", \"Java\"],\n  \"nice_to_have\": [\"Playwright\"],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 1200000,\n  \"salary_max\": 2000000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true,\n  \"salary_range\": \"₹12L – ₹20L / year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Setup job created', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "    pm.environment.set('resume_pdf_job_id', pm.response.json().job_id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job for DOCX resume test (setup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Setup request: creates a fresh job for the following test(s). Not a test case.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Automation QA Engineer\",\n  \"description\": \"Selenium/Playwright automation for a fintech product.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 2,\n  \"experience_max\": 5,\n  \"required_skills\": [\"Selenium WebDriver\", \"Java\"],\n  \"nice_to_have\": [\"Playwright\"],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 1200000,\n  \"salary_max\": 2000000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true,\n  \"salary_range\": \"₹12L – ₹20L / year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Setup job created', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "    pm.environment.set('resume_docx_job_id', pm.response.json().job_id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Create job for rejected-resume tests (setup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs"
+              ]
+            },
+            "description": "Setup request: creates one fresh job shared by the rejected-resume tests (txt / fake-extension / empty); rejected applies never create an application so the job stays usable. Not a test case.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Automation QA Engineer\",\n  \"description\": \"Selenium/Playwright automation for a fintech product.\",\n  \"location\": \"Remote\",\n  \"job_type\": \"Full-time\",\n  \"experience_min\": 2,\n  \"experience_max\": 5,\n  \"required_skills\": [\"Selenium WebDriver\", \"Java\"],\n  \"nice_to_have\": [\"Playwright\"],\n  \"salary_currency\": \"INR\",\n  \"salary_min\": 1200000,\n  \"salary_max\": 2000000,\n  \"salary_period\": \"yearly\",\n  \"salary_visible\": true,\n  \"salary_range\": \"₹12L – ₹20L / year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Setup job created', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "    pm.environment.set('resume_reject_job_id', pm.response.json().job_id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "description": "Setup request: creates one fresh job shared by the rejected-resume tests (txt / fake-extension / empty). Those applies are rejected with 4xx and never create an application, so the job stays unapplied. Not a test case.",
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply for a job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('New application created with ok: true and application_id', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.ok).to.be.true;",
+                  "    pm.expect(json.application_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.already).to.not.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{created_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{created_job_id}}",
+                "apply"
+              ]
+            },
+            "description": "Submits a job application as the authenticated seeker."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply twice to the same job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Duplicate application returns ok: true and already: true', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.ok).to.be.true;",
+                  "    pm.expect(json.already).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{created_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{created_job_id}}",
+                "apply"
+              ]
+            },
+            "description": "Business rule test: applying a second time to the same job returns 200 with {\"already\":true}."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply with PDF resume",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('Application created and new resume was used', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.ok).to.be.true;",
+                  "    pm.expect(json.application_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.used_new_resume).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{resume_pdf_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{resume_pdf_job_id}}",
+                "apply"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": "postman/files/valid_resume.pdf",
+                  "description": "PDF resume attachment"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Applies with a real PDF resume file (multipart/form-data)."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply with unsupported .txt resume",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error detail rejects unsupported file type', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(JSON.stringify(json.detail)).to.match(/pdf|doc/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{resume_reject_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{resume_reject_job_id}}",
+                "apply"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": "postman/files/invalid_resume.txt",
+                  "description": "Unsupported file type"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Negative test: resume file type must be PDF/DOC/DOCX."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply with DOCX resume",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": "postman/files/valid_resume.docx"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{resume_docx_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{resume_docx_job_id}}",
+                "apply"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Apply with a valid .docx resume (allowlist includes PDF/DOC/DOCX): expect 200 and new resume used."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "pm.test('Application created and new resume was used', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.ok).to.be.true;",
+                  "    pm.expect(json.application_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.used_new_resume).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply with empty resume file",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": "postman/files/empty_resume.docx"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{resume_reject_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{resume_reject_job_id}}",
+                "apply"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Upload a zero-byte file named .pdf. Expect 400 Bad Request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error detail indicates invalid resume', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply with .txt file renamed .pdf",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": "postman/files/fake_pdf_content.pdf"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{resume_reject_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{resume_reject_job_id}}",
+                "apply"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Upload a plain-text file with .pdf extension. Server must validate file content, not just extension."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error detail rejects file content mismatch', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply to non-existent job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Error detail indicates job is unavailable or not found', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.match(/no longer accepting|not found/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/job_nonexistent_999999/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "job_nonexistent_999999",
+                "apply"
+              ]
+            },
+            "description": "Negative test: applying to a non-existent job ID returns 404."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply to deleted job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Error detail indicates job closed', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('no longer accepting');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{deleted_job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{deleted_job_id}}",
+                "apply"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Negative test: applying to a closed job returns 404."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Apply without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{job_id}}",
+                "apply"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "description": "Negative test: POST /api/jobs/{job_id}/apply without Authorization header returns 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Unverified seeker cannot apply",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden for unverified seeker email', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail requires email verification', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('verify your email');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unverified_seeker_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{job_id}}",
+                "apply"
+              ]
+            },
+            "description": "Business rule: newly registered seekers must verify their email before applying (403)."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Employer cannot apply for job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Error detail restricts job applications to seekers', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.detail.toLowerCase()).to.include('only seekers can apply');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "url": {
+              "raw": "{{base_url}}/api/jobs/{{job_id}}/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "jobs",
+                "{{job_id}}",
+                "apply"
+              ]
+            },
+            "description": "RBAC check: Employer accounts cannot apply to jobs."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "List my applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns non-empty array containing the newly submitted application', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json[0]).to.have.property('application_id');",
+                  "    pm.expect(json[0]).to.have.property('job_id');",
+                  "    pm.expect(json[0]).to.have.property('status');",
+                  "    pm.expect(json[0]).to.have.property('job');",
+                  "    const createdJobId = pm.environment.get('created_job_id');",
+                  "    if (createdJobId) {",
+                  "        pm.expect(json.some(a => a.job_id === createdJobId)).to.be.true;",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/applications/mine",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "mine"
+              ]
+            },
+            "description": "Lists all applications submitted by the current seeker."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "List applications without token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/applications/mine",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "mine"
+              ]
+            },
+            "description": "Negative test: GET /api/applications/mine without Authorization header returns 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Employer cannot list applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden with access denied detail', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json()).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/applications/mine",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "applications",
+                "mine"
+              ]
+            },
+            "description": "RBAC check: Employer accounts cannot access /api/applications/mine."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{seeker_token}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "6. Cleanup",
+      "description": "Teardown created test jobs so the shared sandbox stays clean after each run.",
+      "item": [
+        {
+          "name": "Cleanup created test jobs (teardown)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = JSON.parse(pm.environment.get('cleanup_job_ids') || '[]');",
+                  "if (!ids.length || !pm.environment.get('admin_token')) {",
+                  "    pm.environment.unset('cleanup_job_id');",
+                  "    pm.execution.skipRequest();",
+                  "} else {",
+                  "    pm.environment.set('cleanup_job_id', ids[0]);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Teardown deleted created test job', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});",
+                  "const ids = JSON.parse(pm.environment.get('cleanup_job_ids') || '[]');",
+                  "ids.shift();",
+                  "pm.environment.set('cleanup_job_ids', JSON.stringify(ids));",
+                  "if (ids.length > 0) {",
+                  "    pm.execution.setNextRequest('Cleanup created test jobs (teardown)');",
+                  "} else {",
+                  "    pm.environment.unset('cleanup_job_id');",
+                  "    pm.execution.setNextRequest(null);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/jobs/{{cleanup_job_id}}?hard=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "jobs",
+                "{{cleanup_job_id}}"
+              ],
+              "query": [
+                {
+                  "key": "hard",
+                  "value": "true"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Teardown step: hard-deletes all temporary jobs created during this collection run."
+          },
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    }
+  ],
+  "protocolProfileBehavior": {
+    "disableCookies": true
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const urlStr = pm.request.url.toString();",
+          "const baseUrl = pm.variables.get('base_url');",
+          "if (baseUrl && !urlStr.includes('/api/auth/login') && !urlStr.includes('/api/auth/register')) {",
+          "    const ensureToken = (tokenKey, userIdKey, emailKey, passKey) => {",
+          "        if ((!pm.environment.get(tokenKey) || !pm.environment.get(userIdKey)) && pm.environment.get(emailKey) && pm.environment.get(passKey)) {",
+          "            pm.sendRequest({",
+          "                url: baseUrl + '/api/auth/login',",
+          "                method: 'POST',",
+          "                header: { 'Content-Type': 'application/json', 'Accept': 'application/json' },",
+          "                body: {",
+          "                    mode: 'raw',",
+          "                    raw: JSON.stringify({ email: pm.environment.get(emailKey), password: pm.environment.get(passKey) })",
+          "                }",
+          "            }, (err, res) => {",
+          "                if (!err && res && res.code === 200) {",
+          "                    const data = res.json();",
+          "                    if (data && data.token) { pm.environment.set(tokenKey, data.token); }",
+          "                    if (data && data.user && data.user.user_id) { pm.environment.set(userIdKey, data.user.user_id); }",
+          "                }",
+          "            });",
+          "        }",
+          "    };",
+          "    ensureToken('seeker_token', 'seeker_user_id', 'seeker_email', 'seeker_password');",
+          "    ensureToken('employer_token', 'employer_user_id', 'employer_email', 'employer_password');",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Server does not return 5xx Internal Error', function () {",
+          "    pm.expect(pm.response.code).to.be.below(500);",
+          "});",
+          "if (pm.request.method === 'POST' && pm.request.url.getPath() === '/api/jobs' && pm.response.code >= 200 && pm.response.code < 300) {",
+          "    try {",
+          "        const resJson = pm.response.json();",
+          "        if (resJson && resJson.job_id && !pm.info.requestName.includes('hard-delete')) {",
+          "            const ids = JSON.parse(pm.environment.get('cleanup_job_ids') || '[]');",
+          "            if (!ids.includes(resJson.job_id)) { ids.push(resJson.job_id); }",
+          "            pm.environment.set('cleanup_job_ids', JSON.stringify(ids));",
+          "        }",
+          "    } catch (e) {}",
+          "}"
+        ]
+      }
+    }
+  ]
+}
